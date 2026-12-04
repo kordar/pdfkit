@@ -10,6 +10,18 @@ func (d *Document) RegisterFont(family, style, ttfPath string) *Document {
 	return d
 }
 
+// RegisterFontBytes 从内存字节注册 UTF-8 TrueType（适合 embed）。
+func (d *Document) RegisterFontBytes(family, style string, ttf []byte) *Document {
+	if len(ttf) == 0 {
+		return d
+	}
+	d.pdf.AddUTF8FontFromBytes(family, style, ttf)
+	if err := d.pdf.Error(); err != nil {
+		d.setErr(err)
+	}
+	return d
+}
+
 // SetFont 设置当前默认字体
 func (d *Document) SetFont(family, style string, size float64) *Document {
 	if family != "" {

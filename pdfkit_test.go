@@ -2,6 +2,7 @@ package pdfkit_test
 
 import (
 	"bytes"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -94,6 +95,25 @@ func TestChineseWithFont(t *testing.T) {
 	}
 	if !bytes.HasPrefix(data, []byte("%PDF")) {
 		t.Fatalf("invalid pdf")
+	}
+}
+
+func TestTableMaxRows(t *testing.T) {
+	rows := make([][]string, 0, 20)
+	for i := 0; i < 20; i++ {
+		rows = append(rows, []string{fmt.Sprintf("R%d", i)})
+	}
+	doc := pdfkit.NewA4().Table(pdfkit.TableOptions{
+		Headers: []string{"Code"},
+		Rows:    rows,
+		MaxRows: 3,
+	})
+	data, err := doc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(data, []byte("%PDF")) {
+		t.Fatal("invalid pdf")
 	}
 }
 

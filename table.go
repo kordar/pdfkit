@@ -8,6 +8,7 @@ type TableOptions struct {
 	HeaderStyle      *Style
 	BodyStyle        *Style
 	SkipRepeatHeader bool // 为 true 时跨页不重复表头；默认 false（即重复）
+	MaxRows          int  // >0 时只渲染前 N 行数据（防止超大表撑爆内存）
 }
 
 // Table 绘制表格（自动分页，默认跨页重复表头）
@@ -38,6 +39,10 @@ func (d *Document) Table(opts TableOptions) *Document {
 	}
 
 	repeat := !opts.SkipRepeatHeader
+	rows := opts.Rows
+	if opts.MaxRows > 0 && len(rows) > opts.MaxRows {
+		rows = rows[:opts.MaxRows]
+	}
 
 	if len(headers) > 0 {
 		d.drawTableRow(headers, widths, headerStyle)
@@ -46,9 +51,10 @@ func (d *Document) Table(opts TableOptions) *Document {
 	_, pageH := d.pdf.GetPageSize()
 	bottomLimit := pageH - d.marginB
 
-	for _, row := range opts.Rows {
+	for _, row := range rows {
 		cells := normalizeRow(row, cols)
-		rowH := d.measureRowHeight(cells, widths, bodyStyle)
+		lineH, _ := d.applyStyle(bodyStyle)
+		rowH := d.measureRowHeight(cells, widths, lineH)
 		if d.pdf.GetY()+rowH > bottomLimit {
 			d.pdf.AddPage()
 			if repeat && len(headers) > 0 {
@@ -83,8 +89,7 @@ func normalizeRow(row []string, cols int) []string {
 	return out
 }
 
-func (d *Document) measureRowHeight(cells []string, widths []float64, style *Style) float64 {
-	lineH, _ := d.applyStyle(style)
+func (d *Document) measureRowHeight(cells []string, widths []float64, lineH float64) float64 {
 	if lineH <= 0 {
 		lineH = 7
 	}
@@ -107,23 +112,18 @@ func (d *Document) drawTableRow(cells []string, widths []float64, style *Style) 
 	if lineH <= 0 {
 		lineH = 7
 	}
-	rowH := d.measureRowHeight(cells, widths, style)
+	rowH := d.measureRowHeight(cells, widths, lineH)
 	x0 := d.marginL
 	y0 := d.pdf.GetY()
 
-	border := ""
-	if style != nil && style.Border {
-		border = "1"
-	}
+	border := style != nil && style.Border
 	fill := style != nil && style.Fill
 
 	x := x0
 	for i, cell := range cells {
 		w := widths[i]
-		d.applyStyle(style)
-		d.pdf.Rect(x, y0, w, rowH, rectStyle(border != "", fill))
+		d.pdf.Rect(x, y0, w, rowH, rectStyle(border, fill))
 		d.pdf.SetXY(x, y0)
-		d.applyStyle(style)
 		d.pdf.MultiCell(w, lineH, cell, "", align, false)
 		x += w
 	}

@@ -1,0 +1,7 @@
+*.pdf
+fonts/
+.idea/
+.vscode/
+*.ttf
+*.otf
+*.ttc

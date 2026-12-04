@@ -1,6 +1,6 @@
 # PDFKit
 
-PDFKit 是一个基于 [gofpdf](https://github.com/jung-kurt/gofpdf) 的 Go 语言 PDF 生成工具库。它提供接近 OpenPDF 的程序化文档 API（Title / Paragraph / Table），输出方式对齐 [excelkit](https://github.com/kordar/excelkit)（`Save` / `Write` / `Download`），业务层无需直接操作 Cell 坐标。
+PDFKit 是一个基于 [gofpdf](https://github.com/phpdave11/gofpdf)（`jung-kurt/gofpdf` 的活跃 fork）的 Go 语言 PDF 生成工具库。它提供接近 OpenPDF 的程序化文档 API（Title / Paragraph / Table），输出方式对齐 [excelkit](https://github.com/kordar/excelkit)（`Save` / `Write` / `Download`），业务层无需直接操作 Cell 坐标。
 
 ## 特性
 
@@ -101,7 +101,7 @@ URL.revokeObjectURL(url)
 
 ## pdfutil
 
-用结构体 tag 描述列（`json` 作 key，`pdf` 优先作表头，否则回退 `excel`），数据源为 `[]map[string]any`：
+用结构体 tag 描述列（`json` 作 key，`pdf` 优先作表头，否则回退 `excel`），数据源为 `[]map[string]any`。列解析逻辑与 excelutil 共享 [`kitutil`](../kitutil)，对外 API 不变：
 
 ```go
 type RuleRow struct {
@@ -122,6 +122,13 @@ func DownloadHandler(w http.ResponseWriter, r *http.Request) {
         {"code": "R1", "name": "Check A", "status": "OK"},
     }
     _ = pdfutil.OutputMapDataForStruct[RuleRow](rows, "规则报告", "rules.pdf", w)
+
+    // 或单次导出指定字体（优先于 SetDefaultFont）
+    // _ = pdfutil.OutputMapDataForStructWithStylesAndFont[RuleRow](
+    //     rows, "规则报告", "rules.pdf", w,
+    //     pdfkit.TableHeaderBlueStyle(), pdfkit.TableBodyBlueStyle(),
+    //     &pdfutil.FontConfig{Family: "NotoSansSC", RegularTTF: "...", BoldTTF: "...", Size: 11},
+    // )
 }
 ```
 
@@ -130,12 +137,20 @@ func DownloadHandler(w http.ResponseWriter, r *http.Request) {
 | 方法 | 说明 |
 | --- | --- |
 | `NewA4()` / `New(orientation, unit, size)` | 创建文档 |
-| `RegisterFont` / `SetFont` | UTF-8 字体 |
+| `RegisterFont` / `RegisterFontBytes` / `SetFont` | UTF-8 字体（路径或 embed 字节） |
 | `Title` / `Paragraph` / `Text` | 标题与段落 |
-| `Table(TableOptions)` | 表格 |
+| `Table(TableOptions)` | 表格（可用 `MaxRows` 截断） |
 | `Image` / `ImageBytes` | 图片 |
 | `Header` / `Footer` / `PageNumberFooter` | 页眉页脚 |
-| `Bytes` / `Save` / `Write` / `Download` | 输出 |
+| `Bytes` / `Save` / `Write` / `Download` | 输出（中文文件名走 `filename*`） |
+
+### 能力边界
+
+| 场景 | 说明 |
+| --- | --- |
+| 超大表 | PDF 需全量布局，用 `TableOptions.MaxRows` 限行；更大导出请用 excelkit |
+| 中文 | 必须 `RegisterFont` / `RegisterFontBytes`，或 pdfutil `FontConfig` / `SetDefaultFont` |
+| 流式 | PDF 无行级流式写入；大数据优先 Excel |
 
 ## 与 excelkit / OpenPDF
 
@@ -147,7 +162,7 @@ func DownloadHandler(w http.ResponseWriter, r *http.Request) {
 | `PdfWriter` | `Save` / `Write` | `Save` / `Write` / `Bytes` |
 | Servlet 下载 | `Download` | `Download` |
 
-底层引擎固定为 gofpdf；业务只依赖 pdfkit，便于日后替换实现。
+底层引擎为 `phpdave11/gofpdf`；业务只依赖 pdfkit API，便于日后替换实现。
 
 ## License
 

@@ -1,7 +1,7 @@
 package pdfkit
 
 import (
-	"github.com/jung-kurt/gofpdf"
+	"github.com/phpdave11/gofpdf"
 )
 
 // PageFunc 页眉/页脚回调。绘制时请自行定位绝对坐标，勿依赖当前 Y。
